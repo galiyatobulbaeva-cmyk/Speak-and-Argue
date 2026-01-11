@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AI Resolution Coach — Random Round (Offline)</title>
+  <style>
+    :root { --pad: 14px; --radius: 16px; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background:#f6f7fb; color:#111; }
+    header { padding:18px 20px; background:white; border-bottom:1px solid #e7e7ee; position:sticky; top:0; z-index:2;}
+    header h1 { margin:0; font-size:18px; }
+    header p { margin:6px 0 0; color:#555; font-size:13px; }
+    .wrap { padding:14px; max-width: 1100px; margin:0 auto; display:grid; gap:14px; }
+    .grid { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+    .card { background:white; border:1px solid #e7e7ee; border-radius: var(--radius); overflow:hidden; }
+    .card .hd { padding: var(--pad); border-bottom:1px solid #eee; background:#fff; }
+    .card .hd h2 { margin:0; font-size:14px; color:#333; }
+    .card .bd { padding: var(--pad); }
+    label { font-size:12px; color:#555; display:block; margin:10px 0 6px; }
+    input[type="text"], select {
+      width:100%; padding:10px 10px; border:1px solid #dcdce6; border-radius: 12px; font-size:14px; background:#fff;
+      box-sizing:border-box;
+    }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+    .btns { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+    button {
+      border:1px solid #dcdce6; background:#fff; padding:10px 12px; border-radius: 12px;
+      font-size:13px; cursor:pointer;
+    }
+    button.primary { background:#111; color:#fff; border-color:#111; }
+    button:active { transform: translateY(1px); }
+    .pill { display:inline-block; font-size:11px; padding:2px 8px; border:1px solid #e2e2ef; border-radius:999px; margin-right:6px; color:#444; background:#fbfbff; }
+    .big { font-size:18px; font-weight:700; margin:6px 0 0; }
+    .motion { font-size:16px; font-weight:650; margin:10px 0 0; line-height:1.25; }
+    .muted { color:#666; font-size:13px; }
+    .kv { margin-top:10px; display:grid; gap:8px; }
+    .kv div { background:#fafafe; border:1px solid #eee; padding:10px 12px; border-radius: 12px; }
+    .kv strong { display:block; font-size:12px; color:#444; margin-bottom:4px; }
+    .kv span { display:block; font-size:14px; color:#111; line-height:1.3; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+    .hint { font-size:12px; color:#666; margin-top:10px; }
+    .small { font-size:12px; color:#666; }
+    .divider { height:1px; background:#eee; margin:12px 0; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>AI Resolution Coach — Random Round (Offline)</h1>
+  <p>Шаг 1: введи названия 2 команд → Шаг 2: нажми <span class="mono">Start round</span> → стороны и резолюция выбираются случайно, сразу показываются тема, keywords и useful phrases.</p>
+</header>
+
+<div class="wrap">
+  <section class="card">
+    <div class="hd"><h2>Setup</h2></div>
+    <div class="bd">
+      <div class="row">
+        <div>
+          <label>Команда 1</label>
+          <input id="team1" type="text" placeholder="Напр.: LORD Alpha" />
+        </div>
+        <div>
+          <label>Команда 2</label>
+          <input id="team2" type="text" placeholder="Напр.: LORD Beta" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Уровень</label>
+          <select id="level">
+            <option value="7-8">7–8 (Beginner / A2–B1)</option>
+            <option value="9">9 (B1)</option>
+            <option value="10-11" selected>10–11 (B1–B2)</option>
+            <option value="olymp">Olympiad (B2–C1)</option>
+          </select>
+        </div>
+        <div>
+          <label>Фильтр темы (опционально)</label>
+          <select id="themeFilter"></select>
+        </div>
+      </div>
+
+      <div class="btns">
+        <button class="primary" id="startBtn">Start round</button>
+        <button id="rerollSides">Reroll sides</button>
+        <button id="rerollMotion">New motion</button>
+        <button id="copyBtn">Copy summary</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+
+      <div class="hint">
+        Подсказка для урока: после рандома дай 3 минуты на подготовку и попроси: <b>2 аргумента + 1 пример</b> (PEEL).
+      </div>
+    
+      <div class="divider"></div>
+
+      <div class="row">
+        <div>
+          <label>Таймер подготовки (мин:сек)</label>
+          <div class="row">
+            <input id="prepMin" type="text" value="3" inputmode="numeric" placeholder="мин" />
+            <input id="prepSec" type="text" value="0" inputmode="numeric" placeholder="сек" />
+          </div>
+          <div class="hint">Напр.: 3:00 или 5:00. Нажми <span class="mono">Start prep</span>.</div>
+        </div>
+        <div>
+          <label>Сигнал</label>
+          <div class="row">
+            <select id="soundType">
+              <option value="beep" selected>Beep</option>
+              <option value="chime">Chime</option>
+              <option value="double">Double beep</option>
+            </select>
+            <select id="soundEnabled">
+              <option value="on" selected>Sound: ON</option>
+              <option value="off">Sound: OFF</option>
+            </select>
+          </div>
+          <label style="margin-top:10px;">Громкость</label>
+          <input id="volume" type="range" min="0" max="100" value="50" />
+        </div>
+      </div>
+
+      <div class="btns">
+        <button class="primary" id="prepStart">Start prep</button>
+        <button id="prepPause">Pause</button>
+        <button id="prepReset">Reset timer</button>
+      </div>
+
+      <div class="kv" style="margin-top:10px;">
+        <div>
+          <strong>Prep timer</strong>
+          <span class="mono" id="prepDisplay">03:00</span>
+          <div style="margin-top:10px; background:#f0f1ff; border:1px solid #e2e3ff; border-radius: 999px; overflow:hidden;">
+            <div id="prepBar" style="height:10px; width:0%; background:#111;"></div>
+          </div>
+        </div>
+        <div>
+          <strong>POI question (15s)</strong>
+          <span id="poiQuestion" class="mono">—</span>
+          <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="primary" id="poiBtn15">Ask POI (15s)</button>
+            <button id="poiStop">Stop</button>
+          </div>
+          <div class="hint">Правило: у отвечающего 15 секунд на короткий ответ (1–2 предложения).</div>
+        </div>
+      </div>
+
+</div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <div class="hd"><h2>Round</h2></div>
+      <div class="bd" id="roundBox">
+        <div class="muted">Нажми <span class="mono">Start round</span> — здесь появятся стороны и резолюция.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd"><h2>Quick teacher view</h2></div>
+      <div class="bd" id="teacherBox">
+        <div class="muted">Здесь появится краткая “карточка раунда” для учителя.</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="hd"><h2>Resolution Bank (редактируется в коде)</h2></div>
+    <div class="bd small">
+      Встроен твой банк тем (school life / tech / environment / health / culture). Можно расширять, просто добавляя новые блоки в массив <span class="mono">BANK</span>.
+    </div>
+  </section>
+</div>
+
+<script>
+  const BANK = [
+    { theme:"School Uniform", motion:"Students should wear school uniforms.", keywords:["uniform","equality","rules","comfortable"], phrases:["In my opinion…","I agree because…","I disagree because…"] },
+    { theme:"Mobile Phones in Class", motion:"Mobile phones should be allowed in class.", keywords:["phone","learning","distraction","rules"], phrases:["I think…","Another point is…","On the other hand…"] },
+    { theme:"Homework", motion:"Schools should give less homework.", keywords:["homework","free time","practice","stress"], phrases:["From my point of view…","One example is…","That is why…"] },
+    { theme:"Sports at School", motion:"Sports should be more important at school.", keywords:["health","teamwork","competition","exercise"], phrases:["I believe…","It is clear that…","Finally…"] },
+    { theme:"Exams", motion:"Exams are the best way to check knowledge.", keywords:["stress","tests","marks","skills"], phrases:["I agree because…","One example is…","In contrast…"] },
+    { theme:"School Subjects", motion:"Students should choose their subjects.", keywords:["freedom","choice","study","future"], phrases:["From my point of view…","Another reason is…","That is why…"] },
+    { theme:"Video Games", motion:"Video games are good for children.", keywords:["fun","addiction","skills","time"], phrases:["I strongly believe…","There is no doubt that…","On the other hand…"] },
+    { theme:"Robots", motion:"Robots should help people at home.", keywords:["robots","future","technology","jobs"], phrases:["I think…","It is important to note that…","Finally…"] },
+    { theme:"Online Learning", motion:"Online learning is better than traditional school.", keywords:["technology","comfort","teacher","classmates"], phrases:["In my opinion…","Some people believe…","On the other hand…"] },
+    { theme:"Artificial Intelligence", motion:"Artificial intelligence will replace teachers.", keywords:["robots","education","jobs","future"], phrases:["I strongly believe…","In my opinion…","On the other hand…"] },
+    { theme:"Future of Work", motion:"Most people will work from home in the future.", keywords:["job","technology","office","home","online"], phrases:["I believe…","Another example is…","In conclusion…"] },
+    { theme:"Plastic Bags", motion:"Plastic bags should be banned.", keywords:["environment","pollution","recycling","animals"], phrases:["First of all…","Another reason is…","In conclusion…"] },
+    { theme:"Climate Change", motion:"Climate change is the biggest problem today.", keywords:["environment","planet","pollution","future"], phrases:["I believe…","Another example is…","To conclude…"] },
+    { theme:"Space Exploration", motion:"Space exploration is worth the money.", keywords:["science","technology","Earth","money"], phrases:["Some people say that…","Another point is…","In conclusion…"] },
+    { theme:"Tourism", motion:"Tourism is good for the environment.", keywords:["travel","culture","nature","economy"], phrases:["First of all…","Another reason is…","To conclude…"] },
+    { theme:"TV vs. Reading", motion:"Watching TV is better than reading books.", keywords:["books","television","imagination","information"], phrases:["Some people say that…","I prefer…","In contrast…"] },
+    { theme:"Pets", motion:"Every family should have a pet.", keywords:["animals","friendship","care","responsibility"], phrases:["I would like to say that…","For example…","In conclusion…"] },
+    { theme:"Holidays", motion:"School holidays should be longer.", keywords:["holidays","summer","travel","rest","study"], phrases:["First of all…","Another reason is…","To sum up…"] },
+    { theme:"Eating Habits", motion:"Fast food is good for children.", keywords:["fast food","healthy","diet","tasty"], phrases:["I believe…","For instance…","In conclusion…"] },
+    { theme:"Part-time Jobs", motion:"Teenagers should have part-time jobs.", keywords:["money","responsibility","study","stress"], phrases:["I think…","The main point is…","Finally…"] },
+    { theme:"Social Media", motion:"Social media is good for teenagers.", keywords:["communication","addiction","privacy","friends"], phrases:["I strongly believe…","In contrast…","To sum up…"] },
+    { theme:"Gender Equality in Education", motion:"Boys and girls should study separately.", keywords:["equality","respect","cooperation"], phrases:["I think…","One argument is…","To sum up…"] },
+    { theme:"Equality in Sports", motion:"Women and men should play sports together.", keywords:["equality","competition","strength","rules"], phrases:["I think…","For example…","Finally…"] },
+    { theme:"School Trips", motion:"Schools should organize more trips.", keywords:["trips","museums","experience","fun"], phrases:["From my point of view…","Another reason is…","To sum up…"] },
+    { theme:"Books vs. Internet", motion:"The Internet is better than books for learning.", keywords:["knowledge","speed","technology","library"], phrases:["In my opinion…","One more point is…","To conclude…"] },
+    { theme:"Libraries", motion:"Libraries are more important than the Internet.", keywords:["books","knowledge","learning","tradition"], phrases:["Some people say that…","I agree because…","To sum up…"] },
+    { theme:"Newspapers", motion:"Newspapers are still important today.", keywords:["news","information","tradition","online"], phrases:["I believe…","Another point is…","In contrast…"] },
+    { theme:"Foreign Languages", motion:"Everyone should learn at least one foreign language.", keywords:["languages","culture","communication","travel"], phrases:["In my opinion…","For example…","Finally…"] },
+    { theme:"Music", motion:"Music is more important than art.", keywords:["music","art","culture","emotions"], phrases:["Some people say that…","On the other hand…","To sum up…"] },
+    { theme:"Books", motion:"Reading books is better than listening to audiobooks.", keywords:["books","reading","listening","imagination"], phrases:["I think…","Another example is…","Finally…"] },
+    { theme:"Knowledge Sharing", motion:"People should share knowledge for free.", keywords:["knowledge","Internet","equality","learning"], phrases:["I strongly believe…","One more point is…","In conclusion…"] },
+    { theme:"Online vs. Offline", motion:"Online communication is better than face-to-face.", keywords:["online","communication","Internet","people"], phrases:["In my opinion…","On the other hand…","To conclude…"] },
+    { theme:"School Libraries", motion:"Every school should have a modern library.", keywords:["school","books","resources","learning"], phrases:["First of all…","Another reason is…","Finally…"] },
+    { theme:"Exams vs. Projects", motion:"Projects are better than exams for learning.", keywords:["exams","projects","study","knowledge"], phrases:["I think…","Another example is…","In contrast…"] },
+    { theme:"Creativity", motion:"Creativity is more important than knowledge.", keywords:["creativity","knowledge","learning","ideas"], phrases:["I strongly believe…","For example…","To sum up…"] },
+    { theme:"Sports and Health", motion:"Doing sports every day is necessary.", keywords:["health","exercise","fitness","life"], phrases:["I strongly believe…","For example…","In conclusion…"] },
+    { theme:"Healthy Diet", motion:"A healthy diet is more important than exercise.", keywords:["food","health","balance","lifestyle"], phrases:["I believe…","One argument is…","To sum up…"] },
+    { theme:"Sleep", motion:"Teenagers should sleep at least 9 hours a day.", keywords:["rest","health","school","concentration"], phrases:["From my point of view…","Another reason is…","Finally…"] },
+    { theme:"Medicine", motion:"Alternative medicine is better than traditional medicine.", keywords:["health","treatment","science","natural"], phrases:["Some people say that…","In contrast…","To conclude…"] },
+    { theme:"Olympic Games", motion:"The Olympic Games are a waste of money.", keywords:["sports","economy","world","culture"], phrases:["I think…","One more point is…","In conclusion…"] },
+    { theme:"Mental Health", motion:"Schools should teach mental health.", keywords:["health","psychology","education","support"], phrases:["I believe…","Another reason is…","To conclude…"] },
+    { theme:"Smoking", motion:"Smoking should be banned everywhere.", keywords:["smoking","health","ban","rules"], phrases:["I strongly believe…","For example…","Finally…"] },
+    { theme:"Alcohol", motion:"Teenagers should never drink alcohol.", keywords:["alcohol","health","teenagers","danger"], phrases:["From my point of view…","Another example is…","In conclusion…"] },
+    { theme:"Fitness Apps", motion:"Fitness apps are useful for health.", keywords:["fitness","apps","technology","health"], phrases:["I think…","One argument is…","To sum up…"] },
+    { theme:"Stress", motion:"Stress is the main problem for teenagers.", keywords:["stress","school","health","psychology"], phrases:["Some people say that…","Another reason is…","Finally…"] },
+    { theme:"Cinema", motion:"Films are more interesting than theatre.", keywords:["cinema","theatre","actors","entertainment"], phrases:["Some people say that…","I prefer…","To sum up…"] },
+    { theme:"Fashion", motion:"Fashion is important for teenagers.", keywords:["clothes","style","trends","money"], phrases:["I believe…","For example…","Finally…"] },
+    { theme:"Friendship", motion:"Friendship is more important than family.", keywords:["friends","family","relationships","life"], phrases:["Some people say that…","On the other hand…","To conclude…"] },
+    { theme:"Travel", motion:"Travelling is the best way to learn about the world.", keywords:["travel","culture","people","education"], phrases:["I strongly believe…","For instance…","To sum up…"] },
+    { theme:"Art", motion:"Art should be taught in every school.", keywords:["art","school","creativity","culture"], phrases:["I believe…","One example is…","Finally…"] },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const uniq = (arr) => [...new Set(arr)].sort((a,b)=>a.localeCompare(b));
+  const safeJoin = (arr) => (arr || []).join(", ");
+  let current = { teams:null, sides:null, item:null };
+
+  function detectType(motion) {
+    const m = (motion || "").toLowerCase().trim();
+    if (m.includes(" should ")) return "Policy";
+    if (m.includes(" is better than ") || m.includes(" more important than ")) return "Comparative";
+    if (m.includes(" are ") || m.includes(" is ")) return "Value/Fact";
+    return "General";
+  }
+
+  function fillThemeFilter() {
+    const themes = uniq(["All", ...BANK.map(x=>x.theme)]);
+    $("themeFilter").innerHTML = themes.map(t=>`<option value="${t}">${t}</option>`).join("");
+  }
+
+  function pickRandomMotion() {
+    const theme = $("themeFilter").value;
+    const candidates = BANK.filter(x => theme==="All" ? true : x.theme===theme);
+    if (!candidates.length) return null;
+    return candidates[Math.floor(Math.random()*candidates.length)];
+  }
+
+  function pickRandomSides(team1, team2) {
+    if (Math.random() < 0.5) return { gov: team1, opp: team2 };
+    return { gov: team2, opp: team1 };
+  }
+
+  function renderRound() {
+    if (!current.item || !current.sides) {
+      $("roundBox").innerHTML = '<div class="muted">Нажми <span class="mono">Start round</span> — здесь появятся стороны и резолюция.</div>';
+      $("teacherBox").innerHTML = '<div class="muted">Здесь появится краткая “карточка раунда” для учителя.</div>';
+      return;
+    }
+    const it = current.item;
+    const type = detectType(it.motion);
+    const level = $("level").value;
+
+    $("roundBox").innerHTML = `
+      <div>
+        <span class="pill">Level: ${level}</span>
+        <span class="pill">Type: ${type}</span>
+        <span class="pill">Theme: ${it.theme}</span>
+      </div>
+      <div class="motion">${it.motion}</div>
+      <div class="divider"></div>
+      <div class="big">Government: ${current.sides.gov}</div>
+      <div class="big">Opposition: ${current.sides.opp}</div>
+
+      <div class="kv">
+        <div><strong>Keywords</strong><span>${safeJoin(it.keywords)}</span></div>
+        <div><strong>Useful phrases</strong><span>${safeJoin(it.phrases)}</span></div>
+      </div>
+      <div class="hint">Быстрое задание: подготовьте <b>2 аргумента</b> + <b>1 пример</b> и сделайте мини-спич.</div>
+    `;
+
+    $("teacherBox").innerHTML = `
+      <div><span class="pill">${it.theme}</span><span class="pill">${type}</span><span class="pill">Level: ${level}</span></div>
+      <div style="margin-top:8px;"><strong>Motion:</strong> ${it.motion}</div>
+      <div style="margin-top:8px;"><strong>GOV:</strong> ${current.sides.gov}</div>
+      <div><strong>OPP:</strong> ${current.sides.opp}</div>
+      <div style="margin-top:10px;" class="small"><strong>Keywords:</strong> ${safeJoin(it.keywords)}</div>
+      <div class="small"><strong>Phrases:</strong> ${safeJoin(it.phrases)}</div>
+      <div class="divider"></div>
+      <div class="small"><strong>Teacher prompts:</strong><br>
+        • Define 2 key terms<br>
+        • 2 PEEL arguments<br>
+        • 2 POI questions to the other side
+      </div>
+    `;
+  }
+
+  function startRound() {
+    const t1 = ($("team1").value || "").trim() || "Team 1";
+    const t2 = ($("team2").value || "").trim() || "Team 2";
+    if (t1.toLowerCase() === t2.toLowerCase()) {
+      alert("Названия команд должны отличаться 🙂");
+      return;
+    }
+    current.teams = { t1, t2 };
+    current.sides = pickRandomSides(t1, t2);
+    current.item = pickRandomMotion();
+    renderRound();
+  }
+
+  function rerollSides() {
+    if (!current.teams) return startRound();
+    current.sides = pickRandomSides(current.teams.t1, current.teams.t2);
+    renderRound();
+  }
+
+  function rerollMotion() {
+    if (!current.teams) return startRound();
+    current.item = pickRandomMotion();
+    renderRound();
+  }
+
+  function copySummary() {
+    if (!current.item || !current.sides) {
+      alert("Сначала запусти раунд 🙂");
+      return;
+    }
+    const it = current.item;
+    const type = detectType(it.motion);
+    const level = $("level").value;
+    const text =
+`ROUND SUMMARY
+Motion: ${it.motion}
+Theme: ${it.theme}
+Type: ${type}
+Level: ${level}
+
+Government: ${current.sides.gov}
+Opposition: ${current.sides.opp}
+
+Keywords: ${safeJoin(it.keywords)}
+Useful phrases: ${safeJoin(it.phrases)}
+`;
+    navigator.clipboard.writeText(text).then(()=>alert("Скопировано!")).catch(()=>alert("Не удалось скопировать. Можно выделить и скопировать вручную."));
+  }
+
+  function resetAll() {
+    current = { teams:null, sides:null, item:null };
+    $("team1").value = "";
+    $("team2").value = "";
+    $("themeFilter").value = "All";
+    $("level").value = "10-11";
+    renderRound();
+  }
+
+  // ====== Timers & Sound ======
+  function pad2(n){ n = Math.max(0, Math.floor(Number(n)||0)); return String(n).padStart(2,'0'); }
+  function toSeconds(mm, ss){ return (Number(mm)||0)*60 + (Number(ss)||0); }
+
+  let audioCtx = null;
+  function playTone(freq, durationMs, volume01){
+    try{
+      if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.value = freq;
+      g.gain.value = volume01;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start();
+      setTimeout(()=>{ try{ o.stop(); }catch{} }, durationMs);
+    }catch(e){ /* ignore */ }
+  }
+
+  function playSignal(){
+    const enabled = $("soundEnabled")?.value !== "off";
+    if(!enabled) return;
+    const vol = (Number($("volume")?.value||50)/100) * 0.35; // safe volume
+    const t = $("soundType")?.value || "beep";
+    if (t === "beep") {
+      playTone(880, 180, vol);
+    } else if (t === "chime") {
+      playTone(988, 140, vol);
+      setTimeout(()=>playTone(784, 220, vol), 160);
+    } else { // double
+      playTone(880, 140, vol);
+      setTimeout(()=>playTone(880, 140, vol), 200);
+    }
+  }
+
+  // Prep timer
+  let prep = { total: 180, left: 180, running: false, interval: null };
+
+  function updatePrepUI(){
+    const m = Math.floor(prep.left / 60);
+    const s = prep.left % 60;
+    $("prepDisplay").textContent = `${pad2(m)}:${pad2(s)}`;
+    const pct = prep.total ? (1 - (prep.left / prep.total)) * 100 : 0;
+    $("prepBar").style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  }
+
+  function setPrepFromInputs(){
+    const mm = $("prepMin").value.trim();
+    const ss = $("prepSec").value.trim();
+    const total = Math.max(5, toSeconds(mm, ss)); // minimum 5s
+    prep.total = total;
+    prep.left = total;
+    updatePrepUI();
+  }
+
+  function startPrep(){
+    if (prep.running) return;
+    // Ensure audio permission via user gesture
+    if($("soundEnabled").value !== "off") { playTone(1, 1, 0); } // tiny tick to init
+    prep.running = true;
+    prep.interval = setInterval(()=>{
+      if (prep.left > 0) {
+        prep.left -= 1;
+        updatePrepUI();
+        if (prep.left === 0) {
+          stopPrep();
+          playSignal();
+        }
+      }
+    }, 1000);
+  }
+
+  function pausePrep(){
+    if (!prep.running) return;
+    stopPrep(false);
+  }
+
+  function stopPrep(resetRunning=true){
+    if (prep.interval) clearInterval(prep.interval);
+    prep.interval = null;
+    if (resetRunning) prep.running = false;
+  }
+
+  function resetPrep(){
+    stopPrep();
+    setPrepFromInputs();
+  }
+
+  // POI 15s timer
+  const POI_QUESTIONS = [
+    "Why do you think this will improve learning?",
+    "What about students who feel uncomfortable?",
+    "Do you have a real-life example?",
+    "How will the rules be enforced?",
+    "Is there a cheaper or easier alternative?",
+    "What are the biggest risks?",
+    "Who benefits the most from your idea?",
+    "Who might be harmed by your idea?",
+    "How do you solve distractions or fairness issues?",
+    "Why is your side more important than the other?",
+    "What happens in the long term?",
+    "How do you answer the strongest argument from the other side?"
+  ];
+  let poiTimer = { left: 15, running:false, interval:null };
+
+  function updatePoiUI(){
+    const s = pad2(poiTimer.left);
+    const qEl = $("poiQuestion");
+    if(!qEl) return;
+    const base = qEl.getAttribute("data-q") || "—";
+    qEl.textContent = `${base}  [${s}s]`;
+  }
+
+  function startPOI15(){
+    // generate a question + start 15s countdown
+    if($("soundEnabled").value !== "off") { playTone(1, 1, 0); }
+    const q = POI_QUESTIONS[Math.floor(Math.random()*POI_QUESTIONS.length)];
+    $("poiQuestion").setAttribute("data-q", q);
+    poiTimer.left = 15;
+    updatePoiUI();
+
+    if (poiTimer.interval) clearInterval(poiTimer.interval);
+    poiTimer.running = true;
+    poiTimer.interval = setInterval(()=>{
+      poiTimer.left -= 1;
+      updatePoiUI();
+      if (poiTimer.left <= 0) {
+        stopPOI();
+        playSignal();
+      }
+    }, 1000);
+  }
+
+  function stopPOI(){
+    if (poiTimer.interval) clearInterval(poiTimer.interval);
+    poiTimer.interval = null;
+    poiTimer.running = false;
+    // leave last question visible
+    updatePoiUI();
+  }
+
+  fillThemeFilter();
+  $("themeFilter").value = "All";
+  renderRound();
+
+  $("startBtn").addEventListener("click", startRound);
+  $("rerollSides").addEventListener("click", rerollSides);
+  $("rerollMotion").addEventListener("click", rerollMotion);
+  $("copyBtn").addEventListener("click", copySummary);
+  $("resetBtn").addEventListener("click", resetAll);
+
+  // Timer controls
+  setPrepFromInputs();
+  $("prepMin").addEventListener("change", setPrepFromInputs);
+  $("prepSec").addEventListener("change", setPrepFromInputs);
+  $("prepMin").addEventListener("input", () => { /* live */ });
+  $("prepSec").addEventListener("input", () => { /* live */ });
+
+  $("prepStart").addEventListener("click", startPrep);
+  $("prepPause").addEventListener("click", pausePrep);
+  $("prepReset").addEventListener("click", resetPrep);
+
+  // POI 15s
+  $("poiBtn15").addEventListener("click", startPOI15);
+  $("poiStop").addEventListener("click", stopPOI);
+
+
+  $("themeFilter").addEventListener("change", () => {
+    if (current.teams) rerollMotion();
+  });
+  $("level").addEventListener("change", renderRound);
+</script>
+</body>
+</html>
